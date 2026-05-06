@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Mario's Fact or Opinion Challenge</title>
+    <style>
+        body { font-family: 'Arial', sans-serif; background-color: #5C94FC; text-align: center; color: white; padding: 20px; overflow-x: hidden; }
+        #game-container { background: #fff; color: #333; max-width: 600px; margin: 0 auto; padding: 30px; border-radius: 20px; border: 5px solid #E52521; box-shadow: 0 10px 0 #921a17; position: relative; }
+        
+        /* Timer Bar */
+        #timer-container { width: 100%; background: #ddd; height: 15px; border-radius: 10px; margin-bottom: 20px; overflow: hidden; }
+        #timer-bar { width: 100%; height: 100%; background: #43ad21; transition: width 0.1s linear; }
+
+        .mario-container { height: 220px; display: flex; justify-content: center; align-items: flex-end; margin-bottom: 20px; }
+        .mario-img { width: 200px; height: auto; }
+        .sentence { font-size: 1.5rem; font-weight: bold; margin: 20px 0; min-height: 60px; color: #333; }
+        
+        /* Animations */
+        @keyframes mario-jump { 0% { transform: translateY(0); } 50% { transform: translateY(-100px) scale(1.2); } 100% { transform: translateY(0); } }
+        @keyframes mario-fall { 0% { transform: translateY(0) rotate(0deg); } 20% { transform: translateY(-20px); } 100% { transform: translateY(500px) rotate(180deg); opacity: 0; } }
+        .animate-jump { animation: mario-jump 0.6s cubic-bezier(0.17, 0.67, 0.83, 0.67); }
+        .animate-fall { animation: mario-fall 1s forwards ease-in; }
+
+        .button-container { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+        button { background-color: #43ad21; color: white; border: none; padding: 15px 25px; font-size: 1.1rem; border-radius: 10px; cursor: pointer; font-weight: bold; box-shadow: 0 4px 0 #2d7a16; }
+        .opinion-btn { background-color: #fbd000; color: #000; box-shadow: 0 4px 0 #c4a300; }
+        .unknown-btn { background-color: #049cd8; box-shadow: 0 4px 0 #02719d; }
+
+        #feedback { font-size: 1.4rem; margin-top: 15px; font-weight: bold; height: 35px; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <h1 style="color: #E52521;">Fact or Opinion?</h1>
+    
+    <div id="timer-container"><div id="timer-bar"></div></div>
+    
+    <div class="mario-container">
+        <img id="mario-sprite" class="mario-img" src="https://i.pinimg.com/736x/3b/80/db/3b80db41cbbffea2fa0b5317aec81ef1.jpg">
+    </div>
+    
+    <div id="game-ui">
+        <div id="sentence-display" class="sentence">Ready?</div>
+        <div class="button-container">
+            <button onclick="checkAnswer('fact')">FACT</button>
+            <button class="opinion-btn" onclick="checkAnswer('opinion')">OPINION</button>
+            <button class="unknown-btn" onclick="checkAnswer('unknown')">UNKNOWN</button>
+        </div>
+        <div id="feedback"></div>
+    </div>
+
+    <div id="result-screen" class="hidden">
+        <h2>Course Clear!</h2>
+        <p id="final-score"></p>
+        <button onclick="resetGame()">PLAY AGAIN</button>
+    </div>
+</div>
+
+<audio id="bgMusic" loop><source src="https://themushroomkingdom.net/sounds/wav/smb/smb_stage_clear.wav" type="audio/wav"></audio>
+<audio id="sfxCorrect"><source src="https://themushroomkingdom.net/sounds/wav/smb/smb_coin.wav" type="audio/wav"></audio>
+<audio id="sfxWrong"><source src="https://themushroomkingdom.net/sounds/wav/smb/smb_mariodie.wav" type="audio/wav"></audio>
+
+<script>
+    const questions = [
+        { q: "The Earth orbits around the Sun.", a: "fact" },
+        { q: "Ice cream is the most delicious food ever.", a: "opinion" },
+        { q: "Dogs have four legs.", a: "fact" },
+        { q: "There are hidden aliens living in the center of the Sun.", a: "unknown" },
+        { q: "Blue is a much prettier color than red.", a: "opinion" },
+        { q: "Water freezes at 0 degrees Celsius.", a: "fact" },
+        { q: "Apples are fruits.", a: "fact" },
+        { q: "Math is very boring and hard.", a: "opinion" },
+        { q: "The moon is made of green cheese.", a: "unknown" },
+        { q: "Trees produce oxygen.", a: "fact" }
+    ];
+
+    let currentIndex = 0, score = 0, timeLeft = 13, timerInterval, musicStarted = false;
+    const sprite = document.getElementById('mario-sprite'), bgMusic = document.getElementById('bgMusic');
+    const sfxCorrect = document.getElementById('sfxCorrect'), sfxWrong = document.getElementById('sfxWrong');
+    const timerBar = document.getElementById('timer-bar');
+
+    function startTimer() {
+        clearInterval(timerInterval);
+        timeLeft = 13;
+        timerBar.style.width = "100%";
+        timerBar.style.backgroundColor = "#43ad21";
+        
+        timerInterval = setInterval(() => {
+            timeLeft -= 0.1;
+            let percentage = (timeLeft / 13) * 100;
+            timerBar.style.width = percentage + "%";
+            
+            if (timeLeft < 4) timerBar.style.backgroundColor = "#E52521"; // Turns red when low
+
+            if (timeLeft <= 0) {
+                clearInterval(timerInterval);
+                checkAnswer('timeout');
+            }
+        }, 100);
+    }
+
+    function checkAnswer(choice) {
+        clearInterval(timerInterval);
+        if (!musicStarted) { bgMusic.play(); musicStarted = true; }
+        sprite.classList.remove('animate-jump', 'animate-fall');
+
+        if (choice === questions[currentIndex].a) {
+            score++; sfxCorrect.currentTime = 0; sfxCorrect.play();
+            document.getElementById('feedback').innerText = "Yey! Good job!";
+            sprite.classList.add('animate-jump');
+        } else {
+            sfxWrong.currentTime = 0; sfxWrong.play();
+            document.getElementById('feedback').innerText = choice === 'timeout' ? "Time's up!" : "Let's try again!";
+            sprite.src = "https://www.kindpng.com/picc/m/171-1715745_a-sad-day-for-sad-mario-and-luigi.png";
+            sprite.classList.add('animate-fall');
+        }
+
+        setTimeout(() => {
+            currentIndex++;
+            if (currentIndex < questions.length) {
+                document.getElementById('sentence-display').innerText = questions[currentIndex].q;
+                document.getElementById('feedback').innerText = "";
+                sprite.src = "https://i.pinimg.com/736x/3b/80/db/3b80db41cbbffea2fa0b5317aec81ef1.jpg";
+                sprite.classList.remove('animate-jump', 'animate-fall');
+                startTimer();
+            } else {
+                showEndScreen();
+            }
+        }, 2200);
+    }
+
+    function showEndScreen() {
+        document.getElementById('game-ui').classList.add('hidden');
+        document.getElementById('result-screen').classList.remove('hidden');
+        document.getElementById('final-score').innerText = `You scored ${score} out of ${questions.length}!`;
+        sprite.classList.add('hidden');
+        timerBar.parentElement.classList.add('hidden');
+    }
+
+    function resetGame() {
+        currentIndex = 0; score = 0;
+        document.getElementById('game-ui').classList.remove('hidden');
+        document.getElementById('result-screen').classList.add('hidden');
+        sprite.classList.remove('hidden');
+        timerBar.parentElement.classList.remove('hidden');
+        document.getElementById('sentence-display').innerText = questions[0].q;
+        startTimer();
+    }
+
+    document.getElementById('sentence-display').innerText = questions[0].q;
+    startTimer();
+</script>
+</body>
+</html>
